@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Playoff scoreboard snapshot</title>
+<meta name="claude:search" content="A read-only snapshot of a fantasy football playoff pool. Shows standings by round and overall, with each team's drafted roster and what every player did. Works like a scoreboard, with no editing and no sign-in needed.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+:root{--bg:#EDF1EC;--surface:#FFFFFF;--fg:#14211A;--muted:#5A6B61;--line:#CBD6CD;--accent:#1B6B47;--gold:#8F5F05;--display:'Barlow Condensed','Arial Narrow',Arial,sans-serif;--body:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B1410;--surface:#13201A;--fg:#E5EEE7;--muted:#92A69A;--line:#27382F;--accent:#5CC98F;--gold:#E3B341;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0B1410;--surface:#13201A;--fg:#E5EEE7;--muted:#92A69A;--line:#27382F;--accent:#5CC98F;--gold:#E3B341;color-scheme:dark}
+body{background:var(--bg);color:var(--fg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:400 16px/1.45 var(--body);padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.yard{height:10px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--line) 0 2px,transparent 2px 22px),linear-gradient(var(--accent),var(--accent));background-size:100% 100%,100% 3px;background-repeat:no-repeat;background-position:0 0,0 100%}
+.eyebrow{font:600 13px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:10px}
+h1{font:700 clamp(2.2rem,7vw,3.4rem)/.95 var(--display);text-transform:uppercase;margin:6px 0 0}
+.sub{color:var(--muted);font-size:.95rem;margin:6px 0 0}
+select{font:inherit;color:inherit;border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:6px 8px;max-width:100%}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px;min-width:0}
+.top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+h2{margin:0;font:700 1.15rem/1.1 var(--display);letter-spacing:.08em;text-transform:uppercase}
+.hint{color:var(--muted);font-size:.9rem}
+.lrow{display:grid;grid-template-columns:30px minmax(0,1fr) repeat(var(--n,4),56px) 76px;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.lrow.head{border-top:0;font:600 .75rem/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.rk{font:700 1.1rem var(--display);color:var(--muted)}
+.first .rk{color:var(--gold)}
+.tm{min-width:0;text-align:left;border:0;background:transparent;padding:0;cursor:pointer;font:600 1rem var(--body);color:inherit;overflow-wrap:anywhere}
+.tm:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tot{font:700 1.2rem var(--display);text-align:right}
+.c{text-align:right;color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+.roster{grid-column:1/-1;background:var(--bg);border-radius:4px;padding:6px 10px;display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
+.rrow{display:grid;grid-template-columns:44px minmax(0,1fr) repeat(var(--n,4),56px) 76px;gap:6px;font-size:.92rem;padding:2px 0}
+.pos{font:700 .75rem var(--display);letter-spacing:.1em;color:var(--accent)}
+.st{color:var(--muted);font-size:.85rem;padding:0 0 4px 50px}
+.foot{color:var(--muted);font-size:.85rem}
+@media (max-width:640px){.lrow{grid-template-columns:26px minmax(0,1fr) 72px}.c{display:none}.rrow{grid-template-columns:40px minmax(0,1fr) 72px}.st{padding-left:46px}}
+</style>
+<div class="wrap">
+  <header>
+    <div class="yard" aria-hidden="true"></div>
+    <div class="eyebrow">Fantasy football playoff pool</div>
+    <h1>Playoff scoreboard</h1>
+    <p class="sub" id="league"></p>
+  </header>
+  <section class="panel">
+    <div class="top"><h2>Standings</h2>
+      <label class="hint">Show <select id="view" aria-label="Standings view"></select></label></div>
+    <p class="hint" id="blurb" style="margin:6px 0 4px"></p>
+    <div id="board"></div>
+  </section>
+  <p class="foot" id="foot"></p>
+</div>
+<script>
+var DATA={"league":"My league","scoring":{"fg":3,"fumLost":-2,"int":-2,"krTD":6,"miscTD":6,"pass2pt":2,"passTD":4,"passYd":0.04,"pat":1,"prTD":6,"rec2pt":2,"recTD":6,"recYd":0.1,"rush2pt":2,"rushTD":6,"rushYd":0.1},"asOf":"Dec 23, 2026 at 1:24 PM PT","teams":[{"id":"t3","name":"Dad","roster":[{"slot":"RB","pos":"RB","name":"Jahmyr Gibbs","nfl":"DET","stats":{}},{"slot":"RB","pos":"RB","name":"Kyle Monangai","nfl":"CHI","stats":{}},{"slot":"FLEX","pos":"RB","name":"D'Andre Swift","nfl":"CHI","stats":{}},{"slot":"TE","pos":"TE","name":"T.J. Hockenson","nfl":"MIN","stats":{}},{"slot":"WR","pos":"WR","name":"Khalil Shakir","nfl":"BUF","stats":{}},{"slot":"WR","pos":"WR","name":"Jalen Coker","nfl":"CAR","stats":{}},{"slot":"K","pos":"K","name":"Cam Little","nfl":"JAC","stats":{}},{"slot":"QB","pos":"QB","name":"Bryce Young","nfl":"CAR","stats":{"conf":{"passTD":"3"},"div":{"passTD":"3"},"sb":{"passTD":"3"},"wc":{"int":"1","passTD":"4","passYd":"100","rushTD":"1","rushYd":"10"}}}]},{"id":"t8","name":"Johnny","roster":[{"slot":"RB","pos":"RB","name":"James Cook","nfl":"BUF","stats":{}},{"slot":"RB","pos":"RB","name":"Chuba Hubbard","nfl":"CAR","stats":{}},{"slot":"WR","pos":"WR","name":"Rome Odunze","nfl":"CHI","stats":{}},{"slot":"QB","pos":"QB","name":"Trevor Lawrence","nfl":"JAC","stats":{}},{"slot":"WR","pos":"WR","name":"Jameson Williams","nfl":"DET","stats":{}},{"slot":"TE","pos":"TE","name":"Sam LaPorta","nfl":"DET","stats":{}},{"slot":"FLEX","pos":"TE","name":"Isaiah Likely","nfl":"NYG","stats":{}},{"slot":"K","pos":"K","name":"Evan McPherson","nfl":"CIN","stats":{}}]},{"id":"t6","name":"Mark","roster":[{"slot":"RB","pos":"RB","name":"Kenneth Walker","nfl":"KC","stats":{}},{"slot":"WR","pos":"WR","name":"Amon-Ra St. Brown","nfl":"DET","stats":{"wc":{"passTD":"3"}}},{"slot":"WR","pos":"WR","name":"Tee Higgins","nfl":"CIN","stats":{}},{"slot":"FLEX","pos":"WR","name":"Tetairoa McMillan","nfl":"CAR","stats":{}},{"slot":"TE","pos":"TE","name":"Dalton Kincaid","nfl":"BUF","stats":{}},{"slot":"RB","pos":"RB","name":"Jonathon Brooks","nfl":"CAR","stats":{}},{"slot":"QB","pos":"QB","name":"Jared Goff","nfl":"DET","stats":{}},{"slot":"K","pos":"K","name":"Will Reichard","nfl":"MIN","stats":{}}]},{"id":"t2","name":"Pep","roster":[{"slot":"RB","pos":"RB","name":"Christian McCaffrey","nfl":"SF","stats":{}},{"slot":"WR","pos":"WR","name":"Jaxon Smith-Njigba","nfl":"SEA","stats":{}},{"slot":"TE","pos":"TE","name":"George Kittle","nfl":"SF","stats":{}},{"slot":"QB","pos":"QB","name":"Caleb Williams","nfl":"CHI","stats":{}},{"slot":"FLEX","pos":"TE","name":"Colston Loveland","nfl":"CHI","stats":{}},{"slot":"RB","pos":"RB","name":"Kaelon Black","nfl":"SF","stats":{}},{"slot":"WR","pos":"WR","name":"Jordan Addison","nfl":"MIN","stats":{}},{"slot":"K","pos":"K","name":"Justin Tucker","nfl":"KC","stats":{}}]},{"id":"t1","name":"Tom","roster":[{"slot":"RB","pos":"RB","name":"RJ Harvey","nfl":"DEN","stats":{}},{"slot":"RB","pos":"RB","name":"Bhayshul Tuten","nfl":"JAC","stats":{"wc":{"passTD":"1"}}},{"slot":"WR","pos":"WR","name":"DJ Moore","nfl":"BUF","stats":{}},{"slot":"FLEX","pos":"RB","name":"Zach Charbonnet","nfl":"SEA","stats":{}},{"slot":"QB","pos":"QB","name":"Joe Burrow","nfl":"CIN","stats":{}},{"slot":"WR","pos":"WR","name":"Deebo Samuel","nfl":"SF","stats":{}},{"slot":"TE","pos":"TE","name":"Brenton Strange","nfl":"JAC","stats":{}},{"slot":"K","pos":"K","name":"Jake Bates","nfl":"DET","stats":{}}]},{"id":"t5","name":"Billy","roster":[{"slot":"WR","pos":"WR","name":"Ja'Marr Chase","nfl":"CIN","stats":{}},{"slot":"RB","pos":"RB","name":"Jonah Coleman","nfl":"DEN","stats":{}},{"slot":"RB","pos":"RB","name":"Chase Brown","nfl":"CIN","stats":{}},{"slot":"WR","pos":"WR","name":"Mike Evans","nfl":"SF","stats":{}},{"slot":"FLEX","pos":"WR","name":"Jakobi Meyers","nfl":"JAC","stats":{}},{"slot":"QB","pos":"QB","name":"Patrick Mahomes","nfl":"KC","stats":{}},{"slot":"TE","pos":"TE","name":"Tommy Tremble","nfl":"CAR","stats":{}},{"slot":"K","pos":"K","name":"Cairo Santos","nfl":"CHI","stats":{}}]},{"id":"t4","name":"Chris","roster":[{"slot":"QB","pos":"QB","name":"Josh Allen","nfl":"BUF","stats":{}},{"slot":"WR","pos":"WR","name":"Parker Washington","nfl":"JAC","stats":{}},{"slot":"WR","pos":"WR","name":"Luther Burden","nfl":"CHI","stats":{}},{"slot":"RB","pos":"RB","name":"Emmett Johnson","nfl":"KC","stats":{}},{"slot":"FLEX","pos":"WR","name":"Rashee Rice","nfl":"KC","stats":{}},{"slot":"RB","pos":"RB","name":"Ty Johnson","nfl":"BUF","stats":{}},{"slot":"TE","pos":"TE","name":"Mike Gesicki","nfl":"CIN","stats":{}},{"slot":"K","pos":"K","name":"Eddy Pineiro","nfl":"SF","stats":{}}]},{"id":"t7","name":"Ross","roster":[{"slot":"WR","pos":"WR","name":"Justin Jefferson","nfl":"MIN","stats":{}},{"slot":"QB","pos":"QB","name":"Brock Purdy","nfl":"SF","stats":{"wc":{"passTD":"1"}}},{"slot":"WR","pos":"WR","name":"Pat Bryant","nfl":"DEN","stats":{}},{"slot":"TE","pos":"TE","name":"Travis Kelce","nfl":"KC","stats":{}},{"slot":"FLEX","pos":"WR","name":"Malik Nabers","nfl":"NYG","stats":{}},{"slot":"RB","pos":"RB","name":"Aaron Jones","nfl":"MIN","stats":{"wc":{"krTD":"1","passTD":"1"}}},{"slot":"RB","pos":"RB","name":"J.K. Dobbins","nfl":"JAC","stats":{}},{"slot":"K","pos":"K","name":"Tyler Bass","nfl":"BUF","stats":{}}]}]};
+var ROUNDS=[{k:'wc',n:'Wild Card',s:'WC'},{k:'div',n:'Divisional',s:'DIV'},{k:'conf',n:'Conference',s:'CONF'},{k:'sb',n:'Super Bowl',s:'SB'}];
+var STATS=['passYd','passTD','pass2pt','int','rushYd','rushTD','rush2pt','recYd','recTD','rec2pt','krTD','prTD','miscTD','fumLost','pat','fg'];
+var SHORT={passYd:'pass yds',passTD:'pass TD',pass2pt:'2pt pass',int:'INT',rushYd:'rush yds',rushTD:'rush TD',rush2pt:'2pt rush',recYd:'rec yds',recTD:'rec TD',rec2pt:'2pt rec',krTD:'KR TD',prTD:'PR TD',miscTD:'misc TD',fumLost:'fum lost',pat:'PAT',fg:'FG'};
+var ORDER=['QB','RB','WR','TE','FLEX','K'];
+var open={}, view='all';
+function num(v){var n=Number(String(v==null?'':v).trim());return isNaN(n)?0:n;}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fmt(n){return n.toFixed(2);}
+function sum(p,rk){var t={},any=false;(rk?[rk]:ROUNDS.map(function(r){return r.k;})).forEach(function(k){var st=p.stats&&p.stats[k];if(!st)return;STATS.forEach(function(s){var v=num(st[s]);if(v){t[s]=(t[s]||0)+v;any=true;}});});return {t:t,any:any};}
+function pts(p,rk){var r=sum(p,rk),x=0;STATS.forEach(function(s){x+=(r.t[s]||0)*num(DATA.scoring[s]);});return x;}
+function statLine(p,rk){var r=sum(p,rk);if(!r.any)return '<div class="st">No stats yet</div>';
+  return '<div class="st">'+esc(STATS.filter(function(s){return r.t[s];}).map(function(s){return (Math.round(r.t[s]*100)/100)+' '+SHORT[s];}).join(' \u00b7 '))+'</div>';}
+function render(){
+  var wk=view==='all'?null:view, n=wk?1:ROUNDS.length;
+  var rows=DATA.teams.map(function(t){var by={},tot=0;ROUNDS.forEach(function(r){by[r.k]=0;t.roster.forEach(function(p){by[r.k]+=pts(p,r.k);});tot+=by[r.k];});return {t:t,by:by,tot:tot};});
+  rows.sort(function(a,b){return wk?(b.by[wk]-a.by[wk]||b.tot-a.tot):b.tot-a.tot;});
+  var rn=ROUNDS.filter(function(r){return r.k===wk;})[0];
+  var h='<div class="lrow head" style="--n:'+n+'"><span>#</span><span>Team</span>'+(wk?'<span class="c" style="text-align:right">Overall</span>':ROUNDS.map(function(r){return '<span class="c" style="text-align:right">'+r.s+'</span>';}).join(''))+'<span style="text-align:right">'+(wk?rn.s:'Total')+'</span></div>';
+  rows.forEach(function(x,i){
+    h+='<div class="lrow'+(i===0&&x.tot>0?' first':'')+'" style="--n:'+n+'"><span class="rk">'+(i+1)+'</span><button class="tm" data-t="'+esc(x.t.id)+'" aria-expanded="'+!!open[x.t.id]+'">'+esc(x.t.name)+'</button>'+
+      (wk?'<span class="c num">'+fmt(x.tot)+'</span>':ROUNDS.map(function(r){return '<span class="c num">'+fmt(x.by[r.k])+'</span>';}).join(''))+
+      '<span class="tot num">'+fmt(wk?x.by[wk]:x.tot)+'</span>';
+    if(open[x.t.id]){
+      h+='<div class="roster" style="--n:'+n+'">'+x.t.roster.slice().sort(function(a,b){return ORDER.indexOf(a.slot)-ORDER.indexOf(b.slot);}).map(function(p){
+        return '<div class="rrow"><span class="pos">'+esc(p.slot)+'</span><span style="min-width:0;overflow-wrap:anywhere">'+esc(p.name)+' <span style="color:var(--muted)">'+esc(p.nfl)+'</span></span>'+
+          (wk?'<span class="c num">'+fmt(pts(p))+'</span>':ROUNDS.map(function(r){return '<span class="c num">'+fmt(pts(p,r.k))+'</span>';}).join(''))+
+          '<span class="num" style="text-align:right;font-weight:600">'+fmt(pts(p,wk))+'</span></div>'+statLine(p,wk);}).join('')+'</div>';
+    }
+    h+='</div>';
+  });
+  document.getElementById('board').innerHTML=h;
+  document.getElementById('blurb').textContent=(wk?'Points scored in the '+rn.n+' round. The Overall column is the running total.':'Total points from every rostered player, Wild Card weekend through the Super Bowl.')+' Tap a team to see its roster.';
+}
+document.getElementById('league').textContent=DATA.league;
+document.getElementById('foot').textContent='Snapshot taken '+DATA.asOf+'. Scores do not update on their own; ask the commissioner for a fresh link after the next game day.';
+var sel=document.getElementById('view');
+sel.innerHTML='<option value="all">Overall</option>'+ROUNDS.map(function(r){return '<option value="'+r.k+'">'+r.n+' only</option>';}).join('');
+sel.addEventListener('change',function(){view=sel.value;render();});
+document.getElementById('board').addEventListener('click',function(e){var b=e.target.closest('button[data-t]');if(!b)return;open[b.dataset.t]=!open[b.dataset.t];render();});
+render();
+</script>
+</body>
+</html>
